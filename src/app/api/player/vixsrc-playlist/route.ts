@@ -260,6 +260,12 @@ export const GET = async (request: NextRequest) => {
     PROVIDERS.map((provider) => fetchProviderSources(provider, requestParams)),
   );
 
+  const providerOrder = (provider: string | undefined) => {
+    if (provider === "guru") return 0;
+    if (provider === "asiacloud") return 2;
+    return 1;
+  };
+
   const allSources: PlaylistSource[] = [];
   for (const result of results) {
     if (result.status === "fulfilled") {
@@ -267,7 +273,9 @@ export const GET = async (request: NextRequest) => {
     }
   }
 
-  const orderedSources = dedupeSources(allSources).map((source, index) => ({
+  const orderedSources = dedupeSources(
+    allSources.slice().sort((a, b) => providerOrder(a.provider) - providerOrder(b.provider)),
+  ).map((source, index) => ({
     ...source,
     default: index === 0,
   }));
