@@ -27,7 +27,7 @@ import { GoArrowUpLeft } from "react-icons/go";
 import { HiArrowLongLeft, HiTrash } from "react-icons/hi2";
 import { ImCross } from "react-icons/im";
 import { IoIosClose, IoIosMail, IoIosRocket, IoIosShareAlt, IoMdHelpCircle } from "react-icons/io";
-import { IoEye, IoEyeOff, IoGrid, IoMenuOutline } from "react-icons/io5";
+import { IoEye, IoEyeOff, IoGrid, IoMenuOutline, IoPeopleCircle } from "react-icons/io5";
 import { LuHistory, LuPlay } from "react-icons/lu";
 import { MdContentCopy, MdMovie } from "react-icons/md";
 import { PiTelevisionFill } from "react-icons/pi";
@@ -65,6 +65,7 @@ export {
   MdMovie as Movie,
   TbPlayerTrackNextFilled as Next,
   FaCirclePlay as Play,
+  IoPeopleCircle as Party,
   FaPlay as PlayFilled,
   LuPlay as PlayOutline,
   TbPlayerTrackPrevFilled as Prev,

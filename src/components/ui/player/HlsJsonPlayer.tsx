@@ -38,6 +38,8 @@ interface HlsJsonPlayerProps {
   showFloatingSourceButton?: boolean;
   openSourceMenuSignal?: number;
   disableVastAds?: boolean;
+  /** Party sync: when version increments, execute action */
+  syncSignal?: { action: "play" | "pause" | "seek"; time?: number; version: number };
 }
 
 interface StreamSourceOption {
@@ -685,6 +687,7 @@ const HlsJsonPlayer: React.FC<HlsJsonPlayerProps> = ({
   showFloatingSourceButton = false,
   openSourceMenuSignal,
   disableVastAds = false,
+  syncSignal,
 }) => {
   const [availableSources, setAvailableSources] = useState<StreamSourceOption[]>([]);
   const [activeSourceIndex, setActiveSourceIndex] = useState(0);
@@ -947,6 +950,19 @@ const HlsJsonPlayer: React.FC<HlsJsonPlayerProps> = ({
     if (!openSourceMenuSignal) return;
     setIsSourceDialogOpen(true);
   }, [openSourceMenuSignal]);
+
+  // Party sync: apply incoming play/pause/seek from host
+  useEffect(() => {
+    if (!syncSignal?.version || !playerElement) return;
+    if (syncSignal.action === "seek" && typeof syncSignal.time === "number") {
+      setPlayerCurrentTime(playerElement, syncSignal.time);
+    } else if (syncSignal.action === "play") {
+      resumeMainPlayback(playerElement);
+    } else if (syncSignal.action === "pause") {
+      pauseMainPlayback(playerElement);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncSignal?.version]);
 
   useEffect(() => {
     if (!disableVastAds) return;

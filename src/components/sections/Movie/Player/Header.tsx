@@ -1,5 +1,5 @@
 import { cn } from "@/utils/helpers";
-import { ArrowLeft, Grid, Server } from "@/utils/icons";
+import { ArrowLeft, Grid, Party, Server } from "@/utils/icons";
 import ActionButton from "./ActionButton";
 
 interface MoviePlayerHeaderProps {
@@ -9,6 +9,8 @@ interface MoviePlayerHeaderProps {
   onOpenSource: () => void;
   onOpenServer?: () => void;
   showServerButton?: boolean;
+  onStartParty?: () => void;
+  partyCreating?: boolean;
 }
 
 const MoviePlayerHeader: React.FC<MoviePlayerHeaderProps> = ({
@@ -18,6 +20,8 @@ const MoviePlayerHeader: React.FC<MoviePlayerHeaderProps> = ({
   onOpenSource,
   onOpenServer,
   showServerButton = false,
+  onStartParty,
+  partyCreating = false,
 }) => {
   return (
     <div
@@ -48,6 +52,11 @@ const MoviePlayerHeader: React.FC<MoviePlayerHeaderProps> = ({
         <ActionButton label="Sources" tooltip="Sources" onClick={onOpenSource}>
           <Server className="size-6 max-[360px]:size-5 sm:size-7" />
         </ActionButton>
+        {onStartParty ? (
+          <ActionButton label="Watch Party" tooltip="Start Watch Party" onClick={onStartParty} disabled={partyCreating}>
+            <Party className="size-6 max-[360px]:size-5 sm:size-7" />
+          </ActionButton>
+        ) : null}
       </div>
     </div>
   );

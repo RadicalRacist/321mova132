@@ -278,6 +278,80 @@ export type Database = {
           },
         ];
       };
+      party_messages: {
+        Row: {
+          id: number;
+          room_code: string;
+          user_id: string | null;
+          username: string;
+          content: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: never;
+          room_code: string;
+          user_id?: string | null;
+          username: string;
+          content: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: never;
+          room_code?: string;
+          user_id?: string | null;
+          username?: string;
+          content?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "party_messages_room_code_fkey";
+            columns: ["room_code"];
+            isOneToOne: false;
+            referencedRelation: "party_rooms";
+            referencedColumns: ["code"];
+          },
+        ];
+      };
+      party_rooms: {
+        Row: {
+          code: string;
+          host_id: string | null;
+          media_id: number;
+          media_type: "movie" | "tv";
+          media_title: string;
+          media_poster: string | null;
+          season: number | null;
+          episode: number | null;
+          created_at: string;
+          expires_at: string;
+        };
+        Insert: {
+          code: string;
+          host_id?: string | null;
+          media_id: number;
+          media_type: "movie" | "tv";
+          media_title: string;
+          media_poster?: string | null;
+          season?: number | null;
+          episode?: number | null;
+          created_at?: string;
+          expires_at?: string;
+        };
+        Update: {
+          code?: string;
+          host_id?: string | null;
+          media_id?: number;
+          media_type?: "movie" | "tv";
+          media_title?: string;
+          media_poster?: string | null;
+          season?: number | null;
+          episode?: number | null;
+          created_at?: string;
+          expires_at?: string;
+        };
+        Relationships: [];
+      };
       watchlist: {
         Row: {
           adult: boolean;

@@ -1,5 +1,5 @@
 import { cn } from "@/utils/helpers";
-import { ArrowLeft, Grid, List, Next, Prev, Server } from "@/utils/icons";
+import { ArrowLeft, Grid, List, Next, Party, Prev, Server } from "@/utils/icons";
 import ActionButton from "./ActionButton";
 import { TvShowPlayerProps } from "./Player";
 
@@ -10,6 +10,8 @@ interface TvShowPlayerHeaderProps extends Omit<TvShowPlayerProps, "episodes" | "
   onOpenEpisode: () => void;
   onOpenServer?: () => void;
   showServerButton?: boolean;
+  onStartParty?: () => void;
+  partyCreating?: boolean;
 }
 
 const TvShowPlayerHeader: React.FC<TvShowPlayerHeaderProps> = ({
@@ -25,6 +27,8 @@ const TvShowPlayerHeader: React.FC<TvShowPlayerHeaderProps> = ({
   onOpenEpisode,
   onOpenServer,
   showServerButton = false,
+  onStartParty,
+  partyCreating = false,
 }) => {
   return (
     <div
@@ -72,6 +76,11 @@ const TvShowPlayerHeader: React.FC<TvShowPlayerHeaderProps> = ({
         {showServerButton && onOpenServer ? (
           <ActionButton label="Servers" tooltip="Servers" onClick={onOpenServer}>
             <Grid className="size-6 max-[360px]:size-5 sm:size-7" />
+          </ActionButton>
+        ) : null}
+        {onStartParty ? (
+          <ActionButton label="Watch Party" tooltip="Start Watch Party" onClick={onStartParty} disabled={partyCreating}>
+            <Party className="size-6 max-[360px]:size-5 sm:size-7" />
           </ActionButton>
         ) : null}
         <ActionButton label="Episodes" tooltip="Episodes" onClick={onOpenEpisode}>

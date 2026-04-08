@@ -14,6 +14,7 @@ import { usePlayerEvents } from "@/hooks/usePlayerEvents";
 import useSupabaseUser from "@/hooks/useSupabaseUser";
 import useAdBlockDetector from "@/hooks/useAdBlockDetector";
 import { isPremiumUser } from "@/utils/billing/premium";
+import { createPartyRoom } from "@/actions/party";
 const AdsWarning = dynamic(() => import("@/components/ui/overlay/AdsWarning"));
 const PlayerAccessNotice = dynamic(() => import("@/components/ui/overlay/PlayerAccessNotice"));
 const HlsJsonPlayer = dynamic(() => import("@/components/ui/player/HlsJsonPlayer"));
@@ -93,6 +94,7 @@ const TvShowPlayer: React.FC<TvShowPlayerProps> = ({
     parseAsInteger.withDefault(0),
   );
   const [streamSourceMenuSignal, setStreamSourceMenuSignal] = useState(0);
+  const [partyCreating, setPartyCreating] = useState(false);
   const [autoNextCountdown, setAutoNextCountdown] = useState<number | null>(null);
   const hasAutoNextNavigatedRef = useRef(false);
   const autoNextSuppressedRef = useRef(false);
@@ -244,6 +246,23 @@ const TvShowPlayer: React.FC<TvShowPlayerProps> = ({
     setStreamSourceMenuSignal((value) => value + 1);
   }, []);
 
+  const handleStartParty = useCallback(async () => {
+    if (partyCreating) return;
+    setPartyCreating(true);
+    const res = await createPartyRoom({
+      mediaId: id,
+      mediaType: "tv",
+      mediaTitle: props.seriesName,
+      mediaPoster: tv.poster_path
+        ? `https://image.tmdb.org/t/p/w185${tv.poster_path}`
+        : undefined,
+      season: episode.season_number,
+      episode: episode.episode_number,
+    });
+    setPartyCreating(false);
+    if (res.success && res.data) router.push(`/party/${res.data.code}`);
+  }, [partyCreating, id, tv, episode, props.seriesName, router]);
+
   return (
     <>
       <AdsWarning />
@@ -263,6 +282,8 @@ const TvShowPlayer: React.FC<TvShowPlayerProps> = ({
           onOpenServer={showServerButton ? handleOpenStreamSourceMenu : undefined}
           showServerButton={showServerButton}
           onOpenEpisode={episodeHandlers.open}
+          onStartParty={showServerButton ? handleStartParty : undefined}
+          partyCreating={partyCreating}
           {...props}
         />
 

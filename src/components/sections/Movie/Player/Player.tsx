@@ -14,6 +14,8 @@ import { usePlayerEvents } from "@/hooks/usePlayerEvents";
 import useSupabaseUser from "@/hooks/useSupabaseUser";
 import useAdBlockDetector from "@/hooks/useAdBlockDetector";
 import { isPremiumUser } from "@/utils/billing/premium";
+import { createPartyRoom } from "@/actions/party";
+import { useRouter } from "next/navigation";
 const AdsWarning = dynamic(() => import("@/components/ui/overlay/AdsWarning"));
 const PlayerAccessNotice = dynamic(() => import("@/components/ui/overlay/PlayerAccessNotice"));
 const HlsJsonPlayer = dynamic(() => import("@/components/ui/player/HlsJsonPlayer"));
@@ -27,6 +29,7 @@ interface MoviePlayerProps {
 }
 
 const MoviePlayer: React.FC<MoviePlayerProps> = ({ movie, startAt }) => {
+  const router = useRouter();
   const [seen] = useLocalStorage<boolean>({
     key: ADS_WARNING_STORAGE_KEY,
     getInitialValueInEffect: false,
@@ -65,6 +68,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ movie, startAt }) => {
     parseAsInteger.withDefault(0),
   );
   const [streamSourceMenuSignal, setStreamSourceMenuSignal] = useState(0);
+  const [partyCreating, setPartyCreating] = useState(false);
 
   usePlayerEvents({ saveHistory: true, trackUiState: false, media: { id: movie.id, type: "movie" } });
   useDocumentTitle(`Play ${title} | ${siteConfig.name}`);
@@ -92,6 +96,21 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ movie, startAt }) => {
     setStreamSourceMenuSignal((value) => value + 1);
   }, []);
 
+  const handleStartParty = useCallback(async () => {
+    if (partyCreating) return;
+    setPartyCreating(true);
+    const res = await createPartyRoom({
+      mediaId: movie.id,
+      mediaType: "movie",
+      mediaTitle: movie.title,
+      mediaPoster: movie.poster_path
+        ? `https://image.tmdb.org/t/p/w185${movie.poster_path}`
+        : undefined,
+    });
+    setPartyCreating(false);
+    if (res.success && res.data) router.push(`/party/${res.data.code}`);
+  }, [partyCreating, movie, router]);
+
   return (
     <>
       <AdsWarning />
@@ -109,6 +128,8 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ movie, startAt }) => {
           onOpenServer={showServerButton ? handleOpenStreamSourceMenu : undefined}
           showServerButton={showServerButton}
           hidden={idle && !mobile}
+          onStartParty={showServerButton ? handleStartParty : undefined}
+          partyCreating={partyCreating}
         />
         <Card shadow="md" radius="none" className="relative h-screen overflow-hidden">
           <Skeleton className="absolute h-full w-full" />

@@ -59,6 +59,8 @@ export interface NetflixPlayerProps {
   className?: string;
   onFatalError?: (message: string) => void;
   openSourceMenuSignal?: number;
+  /** Party sync: when version increments, execute action */
+  syncSignal?: { action: "play" | "pause" | "seek"; time?: number; version: number };
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -113,6 +115,7 @@ const NetflixPlayer: React.FC<NetflixPlayerProps> = ({
   className,
   onFatalError,
   openSourceMenuSignal,
+  syncSignal,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -384,6 +387,21 @@ const NetflixPlayer: React.FC<NetflixPlayerProps> = ({
       setSettingsOpen((prev) => !prev);
     }
   }, [openSourceMenuSignal]);
+
+  // Party sync: apply incoming play/pause/seek from host
+  useEffect(() => {
+    if (!syncSignal?.version) return;
+    const video = videoRef.current;
+    if (!video) return;
+    if (syncSignal.action === "seek" && typeof syncSignal.time === "number") {
+      video.currentTime = syncSignal.time;
+    } else if (syncSignal.action === "play") {
+      void video.play().catch(() => {});
+    } else if (syncSignal.action === "pause") {
+      video.pause();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncSignal?.version]);
 
   // ── Cleanup ───────────────────────────────────────────────────────────────────
 
