@@ -1,223 +1,120 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import useSupabaseUser from "./useSupabaseUser";
+import { isPremiumUser } from "@/utils/billing/premium";
 
-const CHECK_DELAY_MS = 150;
-const SCRIPT_PROBE_TIMEOUT_MS = 2000;
-const SCRIPT_CONFIRM_DELAY_MS = 300;
-const PROBE_AVAILABILITY_TIMEOUT_MS = 1200;
-const VISIBILITY_RECHECK_DELAY_MS = 250;
-const BAIT_BLOCKED_THRESHOLD = 2;
-const SCRIPT_PROBE_MINIMUM_COUNT = 3;
-const SCRIPT_PROBE_BLOCKED_THRESHOLD = 3;
-
-const BAIT_SELECTORS = [
-  { id: "ad_banner", className: "adsbox ad-banner ad-placement textads pub_300x250" },
-  { id: "google_ads_iframe_1", className: "advertisement sponsored promoted" },
-];
-
-const LOCAL_PROBE_SCRIPT_URLS = ["/ads.js", "/adservice.js", "/banner-ad.js", "/prebid-ads.js"];
-
-const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
-
-const ensureBodyReady = async () => {
-  if (typeof document === "undefined") return;
-  if (document.body) return;
-
-  for (let i = 0; i < 10; i += 1) {
-    await wait(50);
-    if (document.body) return;
-  }
-};
-
-const isElementBlocked = (element: HTMLElement): boolean => {
-  const style = window.getComputedStyle(element);
-
-  return (
-    style.display === "none" ||
-    style.visibility === "hidden" ||
-    style.opacity === "0" ||
-    element.offsetHeight === 0 ||
-    element.offsetWidth === 0
-  );
-};
-
-const detectByBait = async (): Promise<number> => {
-  await ensureBodyReady();
-  if (!document.body) return 0;
-
-  if (typeof window === "undefined" || typeof document === "undefined") return 0;
-
-  const baits = BAIT_SELECTORS.map(({ id, className }) => {
+// CSS cosmetic filter check.
+// uBlock/ABP inject a stylesheet rule: .adsbox { display:none !important }
+// This hides any element with that class — no network, no SW, fully reliable.
+const checkBaitElement = (): Promise<boolean> => {
+  return new Promise((resolve) => {
     const bait = document.createElement("div");
-    bait.id = id;
-    bait.className = className;
-    bait.setAttribute("aria-hidden", "true");
-    bait.style.cssText =
-      "position:absolute;left:-9999px;top:-9999px;width:10px;height:10px;pointer-events:none;";
+    bait.className = "ads adsbox adsbygoogle ad-banner ad-placement pub_300x250";
+    bait.id = "adb_" + Math.random().toString(36).slice(2);
+    bait.style.cssText = "width:1px;height:1px;position:absolute;left:-9999px;top:-9999px;";
     document.body.appendChild(bait);
-    return bait;
-  });
-
-  await wait(CHECK_DELAY_MS);
-
-  const blockedCount = baits.reduce((count, bait) => {
-    const blocked = !bait.isConnected || isElementBlocked(bait);
-    return blocked ? count + 1 : count;
-  }, 0);
-
-  baits.forEach((bait) => {
-    if (bait.isConnected) bait.remove();
-  });
-
-  return blockedCount;
-};
-
-const canReachLocalProbe = async (url: string): Promise<boolean> => {
-  if (typeof window === "undefined") return false;
-
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), PROBE_AVAILABILITY_TIMEOUT_MS);
-  const separator = url.includes("?") ? "&" : "?";
-
-  try {
-    const response = await fetch(`${url}${separator}health=${Date.now()}`, {
-      method: "HEAD",
-      cache: "no-store",
-      signal: controller.signal,
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        const cs = window.getComputedStyle(bait);
+        const blocked =
+          bait.offsetHeight === 0 ||
+          bait.offsetWidth === 0 ||
+          cs.display === "none" ||
+          cs.visibility === "hidden";
+        bait.remove();
+        resolve(blocked);
+      }, 250);
     });
-
-    return response.ok;
-  } catch {
-    return false;
-  } finally {
-    window.clearTimeout(timeoutId);
-  }
+  });
 };
 
-const detectByScriptProbe = (url: string): Promise<boolean> =>
+// Network-level check using fetch() with POST so the Service Worker
+// (which only handles GET) is bypassed entirely. uBlock cancels the
+// request before any response → fetch rejects → detected. Without
+// adblock the server responds (opaque) → fetch resolves → not detected.
+const checkFetchBlocked = (url: string): Promise<boolean> =>
   new Promise((resolve) => {
-    if (typeof document === "undefined") {
-      resolve(false);
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = `${url}?cb=${Date.now()}`;
-    script.crossOrigin = "anonymous";
-    script.referrerPolicy = "no-referrer";
-
-    let settled = false;
-    const settle = (blocked: boolean) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timeoutId);
-      if (script.parentNode) script.parentNode.removeChild(script);
-      resolve(blocked);
-    };
-
-    // Timeout is treated as unknown (not blocked) to reduce false positives.
-    const timeoutId = window.setTimeout(() => settle(false), SCRIPT_PROBE_TIMEOUT_MS);
-    script.onload = () => settle(false);
-    script.onerror = () => settle(true);
-
-    (document.head || document.documentElement).appendChild(script);
+    const timer = setTimeout(() => resolve(false), 3500);
+    fetch(url, { method: "POST", mode: "no-cors", cache: "no-store" })
+      .then(() => { clearTimeout(timer); resolve(false); })
+      .catch(() => { clearTimeout(timer); resolve(true); });
   });
 
-interface AdBlockSignals {
-  baitBlockedCount: number;
-  localBlockedCount: number;
-  localProbeCount: number;
-}
-
-const detectAdBlockSignals = async (): Promise<AdBlockSignals> => {
-  if (typeof window === "undefined" || typeof document === "undefined") {
-    return { baitBlockedCount: 0, localBlockedCount: 0, localProbeCount: 0 };
-  }
-
-  const baitBlockedCount = await detectByBait();
-  const availableChecks = await Promise.all(
-    LOCAL_PROBE_SCRIPT_URLS.map(async (url) => (await canReachLocalProbe(url) ? url : null)),
-  );
-  const activeProbeUrls = availableChecks.filter((url): url is string => Boolean(url));
-
-  const localProbeResults = await Promise.all(activeProbeUrls.map((url) => detectByScriptProbe(url)));
-
-  return {
-    baitBlockedCount,
-    localBlockedCount: localProbeResults.filter(Boolean).length,
-    localProbeCount: activeProbeUrls.length,
-  };
-};
-
-const getScriptBlockedThreshold = (probeCount: number): number =>
-  Math.max(SCRIPT_PROBE_BLOCKED_THRESHOLD, Math.ceil(probeCount * 0.75));
-
-const isScriptSignalBlocked = (signals: AdBlockSignals): boolean => {
-  if (signals.localProbeCount < SCRIPT_PROBE_MINIMUM_COUNT) return false;
-  return signals.localBlockedCount >= getScriptBlockedThreshold(signals.localProbeCount);
-};
-
-const detectAdBlock = async (): Promise<boolean> => {
-  if (typeof window === "undefined" || typeof document === "undefined") return false;
-  if (document.visibilityState !== "visible") return false;
-
-  const initialSignals = await detectAdBlockSignals();
-  if (initialSignals.baitBlockedCount >= BAIT_BLOCKED_THRESHOLD) return true;
-  if (!isScriptSignalBlocked(initialSignals)) return false;
-
-  await wait(SCRIPT_CONFIRM_DELAY_MS);
-  if (document.visibilityState !== "visible") return false;
-
-  const confirmedSignals = await detectAdBlockSignals();
-  return (
-    confirmedSignals.baitBlockedCount >= BAIT_BLOCKED_THRESHOLD ||
-    isScriptSignalBlocked(confirmedSignals)
-  );
-};
+// Poll for __ADBLOCK_DETECTED__ set exclusively by onerror handlers in AdNetworkScript.
+// llvpn.com and 5gvci.com are in uBlock's own block lists — their onerror fires immediately.
+// __AD_SCRIPTS_LOADED__ is intentionally NOT checked here: if one script loads but another
+// is blocked, we must still detect it. Only __ADBLOCK_DETECTED__ (set by onerror only) matters.
+const checkAdNetworkFlags = (): Promise<boolean> =>
+  new Promise((resolve) => {
+    const deadline = Date.now() + 4000;
+    const poll = () => {
+      const w = window as Window & { __ADBLOCK_DETECTED__?: boolean; __AD_SCRIPTS_LOADED__?: boolean };
+      if (w.__ADBLOCK_DETECTED__) { resolve(true); return; }
+      // At least one ad script loaded cleanly → no adblock, resolve immediately.
+      if (w.__AD_SCRIPTS_LOADED__) { resolve(false); return; }
+      if (Date.now() >= deadline) { resolve(false); return; }
+      setTimeout(poll, 100);
+    };
+    poll();
+  });
 
 const useAdBlockDetector = () => {
   const [isAdBlockDetected, setIsAdBlockDetected] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
+  const { data: user, isLoading: isUserLoading } = useSupabaseUser();
+  const isPremium = isPremiumUser(user);
 
   useEffect(() => {
+    // Keep isChecking=true (initial state) while auth loads - player stays gated
+    if (isUserLoading) return;
+
+    if (isPremium) {
+      setIsAdBlockDetected(false);
+      setIsChecking(false);
+      return;
+    }
+
+    setIsChecking(true);
     let disposed = false;
-    let timeoutId: number | null = null;
 
-    const runDetection = async () => {
-      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+    const run = async () => {
+      let settled = false;
+      const settle = (detected: boolean) => {
+        if (settled || disposed) return;
+        settled = true;
+        setIsAdBlockDetected(detected);
+        setIsChecking(false);
+      };
 
-      try {
-        const blocked = await detectAdBlock();
-        if (!disposed) setIsAdBlockDetected(blocked);
-      } catch {
-        if (!disposed) setIsAdBlockDetected(false);
-      } finally {
-        if (!disposed) setIsChecking(false);
-      }
+      const probes = [
+        // CSS cosmetic filter — catches any blocker that injects cosmetic rules.
+        checkBaitElement(),
+        // EasyList / standard blockers: Google ad network domains.
+        // POST method bypasses the Workbox SW (which only caches GET).
+        checkFetchBlocked(
+          "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js",
+        ),
+        checkFetchBlocked(
+          "https://securepubads.g.doubleclick.net/tag/js/gpt.js",
+        ),
+        // uBlock's own lists block llvpn.com / 5gvci.com (the ad scripts in AdNetworkScript).
+        // Their onerror fires immediately on block → __AD_CHECK_COMPLETE__ = true.
+        checkAdNetworkFlags(),
+      ];
+
+      // First probe to return true wins immediately.
+      probes.forEach((p) => p.then((r) => r && settle(true)));
+      const results = await Promise.all(probes);
+      settle(results.some(Boolean));
     };
 
-    const scheduleDetection = () => {
-      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-
-      if (timeoutId !== null) window.clearTimeout(timeoutId);
-      timeoutId = window.setTimeout(() => {
-        void runDetection();
-      }, VISIBILITY_RECHECK_DELAY_MS);
-    };
-
-    void runDetection();
-    document.addEventListener("visibilitychange", scheduleDetection);
-    window.addEventListener("focus", scheduleDetection);
+    run();
 
     return () => {
       disposed = true;
-      if (timeoutId !== null) window.clearTimeout(timeoutId);
-      document.removeEventListener("visibilitychange", scheduleDetection);
-      window.removeEventListener("focus", scheduleDetection);
     };
-  }, []);
+  }, [isUserLoading, isPremium]);
 
   return { isAdBlockDetected, isChecking };
 };

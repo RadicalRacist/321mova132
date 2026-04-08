@@ -1,7 +1,10 @@
-// Add global declaration for EverythingIsLife
+// Add global declaration for ad loading status
 declare global {
   interface Window {
     EverythingIsLife?: (key: string, param: string, num: number) => void;
+    __AD_SCRIPTS_LOADED__?: boolean;
+    __AD_CHECK_COMPLETE__?: boolean;
+    __ADBLOCK_DETECTED__?: boolean;
   }
 }
 "use client";
@@ -18,103 +21,33 @@ const AdNetworkScript: React.FC = () => {
 
   return (
     <>
-    <Script id="hilltop-popunder-tag" strategy="afterInteractive" data-cfasync="false">
-      {`(function () {
-  var w = window;
-  var host = (w.location && w.location.hostname ? w.location.hostname : "")
-    .replace(/^www\\./, "")
-    .toLowerCase();
-
-  var cfg = null;
-
-  if (host === "321movies.co.uk") {
-    cfg = {
-      key: "d4dadf4ac0249b48573aa288a24eb9e6",
-      opts: [
-        ["siteId", 992 + 163 + 622 - 946 * 106 + 5222371],
-        ["minBid", 0.001],
-        ["popundersPerIP", "5:1,1"],
-        ["delayBetween", 2],
-        ["default", false],
-        ["defaultPerDay", 0],
-        ["topmostLayer", "auto"],
-      ],
-      assets: [
-        "d3d3LnByZW1pdW12ZXJ0aXNpbmcuY29tL2Vib290c3RyYXAtbXVsdGlzZWxlY3QubWluLmNzcw==",
-        "ZDJqMDQyY2oxNDIxd2kuY2xvdWRmcm9udC5uZXQvdVhocEgva2pxdWVyeS5pcy5taW4uanM=",
-      ],
-      cutoff: 1798149982000,
-    };
-  } else if (host === "321movies.xyz") {
-    cfg = {
-      key: "a41ea8eecfa3a247b49e6ef1db583ad5",
-      opts: [
-        ["siteId", 609 * 630 - 932 - 398 - 772 + 4743506],
-        ["minBid", 0.001],
-        ["popundersPerIP", "5:1,1"],
-        ["delayBetween", 1],
-        ["default", false],
-        ["defaultPerDay", 0],
-        ["topmostLayer", "auto"],
-      ],
-      assets: [
-        "d3d3LnByZW1pdW12ZXJ0aXNpbmcuY29tL3lhamF4Lm1pbi5jc3M=",
-        "ZDJqMDQyY2oxNDIxd2kuY2xvdWRmcm9udC5uZXQvZHovcGpxdWVyeS5qZWRpdGFibGUubWluLmpz",
-      ],
-      cutoff: 1798150066000,
-    };
-  }
-
-  if (!cfg) return;
-
-  var k = cfg.key,
-    opts = cfg.opts,
-    assets = cfg.assets,
-    cutoff = cfg.cutoff,
-    i = -1,
-    s,
-    t;
-
-  var next = function () {
-    clearTimeout(t);
-    i++;
-    if (assets[i] && !(cutoff < new Date().getTime() && 1 < i)) {
-      s = w.document.createElement("script");
-      s.type = "text/javascript";
-      s.async = true;
-      var x = w.document.getElementsByTagName("script")[0];
-      s.src = "https://" + atob(assets[i]);
-      s.crossOrigin = "anonymous";
-      s.onerror = next;
-      s.onload = function () {
-        clearTimeout(t);
-        w[k.slice(0, 16) + k.slice(0, 16)] || next();
-      };
-      t = setTimeout(next, 5e3);
-      x.parentNode.insertBefore(s, x);
-    }
-  };
-
-  if (!w[k]) {
-    try {
-      Object.freeze((w[k] = opts));
-    } catch (e) {}
-    next();
-  }
-})();`}
+    <Script id="popup-ad-tag" strategy="afterInteractive" data-cfasync="false">
+      {`(function(){try{var s=document.createElement('script');s.dataset.zone='9408521';s.src='https://llvpn.com/tag.min.js';s.onload=function(){window.__AD_SCRIPTS_LOADED__=true};s.onerror=function(){window.__AD_CHECK_COMPLETE__=true;window.__ADBLOCK_DETECTED__=true};document.head.appendChild(s);}catch(e){}})();`}
     </Script>
 
-      <Script
-        id="karma-script"
-        src="https://thelifewillbefine.de/karma/karma.js?karma=bs?algy=flex/native?nosaj=flex.na.mine.zpool.ca:3340"
-        strategy="afterInteractive"
-        onLoad={() => {
-          if (typeof window !== "undefined" && typeof window.EverythingIsLife === "function") {
-            window.EverythingIsLife('XtbKqMHVrWnej1cRBPYoN5MeCWthKasoHG', 'c=DASH', 60);
+    <Script
+      id="5gvci-ad-tag"
+      src="https://5gvci.com/act/files/tag.min.js?z=10775744"
+      data-cfasync="false"
+      strategy="afterInteractive"
+      async
+      onLoad={() => {
+        (window as any).__AD_SCRIPTS_LOADED__ = true;
+      }}
+      onError={() => {
+        (window as any).__AD_CHECK_COMPLETE__ = true;
+        (window as any).__ADBLOCK_DETECTED__ = true;
+      }}
+    />
+    <Script id="ad-loaded-marker" strategy="afterInteractive">
+      {`
+        setTimeout(function() {
+          if (typeof window !== 'undefined' && !window.__AD_SCRIPTS_LOADED__) {
+            window.__AD_CHECK_COMPLETE__ = true;
           }
-        }}
-      />
-    </>
+        }, 2000);
+      `}
+    </Script>    </>
   );
 };
 

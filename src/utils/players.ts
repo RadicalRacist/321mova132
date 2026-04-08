@@ -176,7 +176,7 @@ export const getTvShowPlayers = (
 ): PlayersProps[] => {
   return [
     {
-      title: "Netflix Player",
+      title: "321 Player",
       source: get321TvPlaylistUrl(id, season, episode),
       mode: "native_hls",
       recommended: true,
@@ -185,7 +185,7 @@ export const getTvShowPlayers = (
       resumable: true,
     },
     {
-      title: "321 Player",
+      title: "321 Player fallback",
       source: get321TvPlaylistUrl(id, season, episode),
       mode: "playlist_json",
       recommended: true,

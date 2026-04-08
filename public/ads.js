@@ -1,1 +1,1 @@
-/* adblock probe file */
+var _ads=1;

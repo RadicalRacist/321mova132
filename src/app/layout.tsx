@@ -106,6 +106,23 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             } catch (error) {}
           })();`}
         </Script>
+        <Script id="sw-registration" strategy="beforeInteractive">
+          {`(function () {
+            try {
+              if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' })
+                  .then(function(reg) {
+                    console.log('Service Worker registered successfully');
+                  })
+                  .catch(function(err) {
+                    console.log('Service Worker registration failed:', err);
+                  });
+              }
+            } catch (error) {
+              console.log('Service Worker registration error:', error);
+            }
+          })();`}
+        </Script>
         <Suspense>
           <NuqsAdapter>
             <Providers>

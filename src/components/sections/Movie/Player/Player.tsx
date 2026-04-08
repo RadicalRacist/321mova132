@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { MovieDetails } from "tmdb-ts/dist/types/movies";
 import { usePlayerEvents } from "@/hooks/usePlayerEvents";
 import useSupabaseUser from "@/hooks/useSupabaseUser";
+import useAdBlockDetector from "@/hooks/useAdBlockDetector";
 import { isPremiumUser } from "@/utils/billing/premium";
 const AdsWarning = dynamic(() => import("@/components/ui/overlay/AdsWarning"));
 const PlayerAccessNotice = dynamic(() => import("@/components/ui/overlay/PlayerAccessNotice"));
@@ -31,25 +32,20 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ movie, startAt }) => {
     getInitialValueInEffect: false,
   });
 
-  const { data: user } = useSupabaseUser();
+  const { data: user, isLoading: isUserLoading } = useSupabaseUser();
   const isPremium = isPremiumUser(user);
 
   const allPlayers = useMemo(() => getMoviePlayers(movie.id, startAt), [movie.id, startAt]);
-  // const { isAdBlockDetected, isChecking: isAdBlockChecking } = useAdBlockDetector();
-  // const canUse321Player =
-  //   Boolean(user) &&
-  //   !isUserLoading &&
-  //   (isPremium || (!isAdBlockChecking && !isAdBlockDetected));
-  // const missing321Requirements = useMemo(() => {
-  //   if (isUserLoading || isAdBlockChecking) return [];
-  //   const missing: string[] = [];
-  //   if (!user) missing.push("Sign in to your account.");
-  //   if (!isPremium && isAdBlockDetected) missing.push("Disable your ad blocker for this site.");
-  //   return missing;
-  // }, [isAdBlockChecking, isAdBlockDetected, isPremium, isUserLoading, user]);
-  // TEMP: bypass 321 player requirements (sign-in + adblock) until re-enabled.
-  const canUse321Player = true;
-  const missing321Requirements = useMemo(() => [] as string[], []);
+  const { isAdBlockDetected, isChecking: isAdBlockChecking } = useAdBlockDetector();
+  const canUse321Player =
+    !isUserLoading &&
+    (isPremium || (!isAdBlockChecking && !isAdBlockDetected));
+  const missing321Requirements = useMemo(() => {
+    if (isUserLoading || isAdBlockChecking) return [];
+    const missing: string[] = [];
+    if (!isPremium && isAdBlockDetected) missing.push("Disable your ad blocker for this site.");
+    return missing;
+  }, [isAdBlockChecking, isAdBlockDetected, isPremium, isUserLoading]);
   const players = useMemo(() => {
     if (canUse321Player) return allPlayers;
 
